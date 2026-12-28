@@ -27,6 +27,34 @@ jobs:
       - name: Setup Gradle (cache antar-build)
         uses: gradle/actions/setup-gradle@v4
 
+      # Kalau source code belum ter-extract (repo hanya berisi ZIP),
+      # extract zip terbesar yang ada di root repo.
+      - name: Siapkan source code (auto-extract ZIP bila perlu)
+        run: |
+          if [ -f ./gradlew ]; then
+            echo "Source code sudah ter-extract — lanjut build."
+          else
+            ZIP=$(ls -S *.zip 2>/dev/null | head -n 1)
+            if [ -z "$ZIP" ]; then
+              echo "::error::Tidak ada ./gradlew dan tidak ada ZIP di repo. Extract dulu PamanSA-Web.zip, atau upload isi repo tanpa dibungkus zip."
+              exit 1
+            fi
+            echo "Repo berisi ZIP ($ZIP) — extracting..."
+            # .github di-skip: workflow yang sedang berjalan adalah versi repo,
+            # jangan ditimpa oleh salinan lama di dalam zip.
+            unzip -q "$ZIP" -x ".github/*"
+            # zip bisa membungkus folder PamanSA-Web/ — naikkan isinya
+            if [ -d PamanSA-Web ] && [ ! -f ./gradlew ]; then
+              mv PamanSA-Web/* PamanSA-Web/.??* . 2>/dev/null || true
+              rmdir PamanSA-Web 2>/dev/null || true
+            fi
+            ls
+            if [ ! -f ./gradlew ]; then
+              echo "::error::gradlew tetap tidak ditemukan setelah extract $ZIP — pastikan ZIP berisi project utuh."
+              exit 1
+            fi
+          fi
+
       - name: Beri izin eksekusi gradlew
         run: chmod +x ./gradlew
 
